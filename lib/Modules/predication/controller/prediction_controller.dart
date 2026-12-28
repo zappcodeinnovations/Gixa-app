@@ -136,6 +136,43 @@ class PredictionController extends GetxController {
     return horizontalCategoryList;
   }
 
+  /// Reservation options to show for the selected state and course.
+  List<String> get reservationOptions {
+    final profile = profileController.profile.value;
+    final state = effectiveState.trim().toLowerCase();
+    final primaryState = (profile?.state ?? '').trim().toLowerCase();
+
+    return reservationOptionsFor(
+      profileHorizontals: profile?.horizontals ?? const <String>[],
+      isPrimaryState: primaryState.isNotEmpty && state == primaryState,
+      availableHorizontals: _isQuotaLoaded
+          ? horizontalCategoryList.toList()
+          : const <String>[],
+      availableQuotas: quotaOptions,
+    );
+  }
+
+  /// Profile reservations apply only in the primary state. NRI is not asked at
+  /// signup, so it is offered in any state that has NRI seats, unless NRI can
+  /// already be chosen as a quota.
+  static List<String> reservationOptionsFor({
+    required List<String> profileHorizontals,
+    required bool isPrimaryState,
+    required List<String> availableHorizontals,
+    required List<String> availableQuotas,
+  }) {
+    bool hasNri(List<String> values) =>
+        values.any((value) => value.trim().toUpperCase() == 'NRI');
+
+    final options = isPrimaryState ? [...profileHorizontals] : <String>[];
+    if (hasNri(availableHorizontals) &&
+        !hasNri(availableQuotas) &&
+        !hasNri(options)) {
+      options.add('NRI');
+    }
+    return options;
+  }
+
   /// CHATBOT
   final messages = <ChatMessageModel>[].obs;
 
@@ -848,6 +885,10 @@ Generating your AI college prediction...
 
       if (effectiveState.isNotEmpty) {
         updateCategoriesByState(effectiveState, preserveExistingCategory: true);
+      }
+      // Do not send NRI when it is no longer shown for this state and course
+      if (!reservationOptions.contains('NRI')) {
+        selectedHorizontals.remove('NRI');
       }
       _syncInstituteTypeWithState();
       _syncCourseWithState();
