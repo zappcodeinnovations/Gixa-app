@@ -1,4 +1,5 @@
 import 'package:Gixa/Modules/subscription/controller/subsciption_history_controller.dart';
+import 'package:Gixa/Modules/subscription/model/subscription_history_model.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -226,14 +227,26 @@ class MyPackagesPage extends StatelessWidget {
                           subTextColor,
                         ),
 
-                        _infoRow(
-                          "Payment ID",
-                          item.razorpayPaymentId ?? "-",
-                          subTextColor,
-                        ),
+                        if ((item.razorpayPaymentId ?? '').isNotEmpty)
+                          _infoRow(
+                            "Payment ID",
+                            item.razorpayPaymentId!,
+                            subTextColor,
+                          ),
                       ],
                     ),
                   ),
+
+                  /// COURSES & SPECIALTIES INCLUDED WITH THE PLAN
+                  if (item.coursesWithPlan.isNotEmpty ||
+                      item.specialtiesWithPlan.isNotEmpty)
+                    _includedSection(item),
+
+                  /// PAID ADD-ONS
+                  if (item.addons.isNotEmpty) ...[
+                    _addonsSection(item, isDark, subTextColor),
+                    _totalSection(item, subTextColor),
+                  ],
 
                   const SizedBox(height: 12),
 
@@ -267,6 +280,124 @@ class MyPackagesPage extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
+      ),
+    );
+  }
+
+  Widget _includedSection(SubscriptionHistory item) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle("Included with plan"),
+        for (final course in item.coursesWithPlan)
+          _amountRow(
+            course.name,
+            course.isFree ? "Included" : "₹${course.amount}",
+          ),
+        for (final specialty in item.specialtiesWithPlan)
+          _amountRow(
+            _withCourse(specialty.courseName, specialty.name),
+            specialty.isFree ? "Included" : "₹${specialty.amount}",
+          ),
+      ],
+    );
+  }
+
+  Widget _addonsSection(
+    SubscriptionHistory item,
+    bool isDark,
+    Color subTextColor,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle("Add-ons purchased"),
+        for (final addon in item.addons)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withOpacity(0.04)
+                  : Colors.grey.withOpacity(0.06),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  addon.isSpecialty
+                      ? _withCourse(addon.courseName, "Add-on specialty")
+                      : "Add-on course",
+                  style: TextStyle(fontSize: 12, color: subTextColor),
+                ),
+                const SizedBox(height: 6),
+                for (final addonItem in addon.items)
+                  _amountRow(addonItem.name, "₹${addonItem.amount}"),
+                const SizedBox(height: 4),
+                if (addon.purchasedOn != null)
+                  _infoRow(
+                    "Purchased on",
+                    DateFormat(
+                      "dd MMM yyyy",
+                    ).format(addon.purchasedOn!.toLocal()),
+                    subTextColor,
+                  ),
+                if ((addon.razorpayOrderId ?? '').isNotEmpty)
+                  _infoRow("Order ID", addon.razorpayOrderId!, subTextColor),
+                if ((addon.razorpayPaymentId ?? '').isNotEmpty)
+                  _infoRow(
+                    "Payment ID",
+                    addon.razorpayPaymentId!,
+                    subTextColor,
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _totalSection(SubscriptionHistory item, Color subTextColor) {
+    return Column(
+      children: [
+        const Divider(height: 20),
+        _infoRow("Plan amount", "₹${item.finalAmount}", subTextColor),
+        _infoRow("Add-ons", "₹${item.addonsTotal}", subTextColor),
+        _amountRow("Total", "₹${item.grandTotal}", isBold: true),
+      ],
+    );
+  }
+
+  String _withCourse(String? courseName, String name) {
+    return (courseName ?? '').isEmpty ? name : "$courseName - $name";
+  }
+
+  Widget _sectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Text(
+        title,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
+  Widget _amountRow(String label, String value, {bool isBold = false}) {
+    final style = TextStyle(
+      fontSize: isBold ? 16 : 14,
+      fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(label, style: style)),
+          const SizedBox(width: 12),
+          Text(value, style: style),
+        ],
       ),
     );
   }
