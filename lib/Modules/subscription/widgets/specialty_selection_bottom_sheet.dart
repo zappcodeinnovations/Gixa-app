@@ -33,7 +33,10 @@ class SpecialtySelectionBottomSheet {
     FontWeight fw = FontWeight.normal,
   }) => GoogleFonts.dmSans(fontSize: size, fontWeight: fw, color: color);
 
-  static Future<void> show(BuildContext context) async {
+  static Future<void> show(
+    BuildContext context, {
+    required String stateName,
+  }) async {
     final controller = Get.isRegistered<SubscriptionController>()
         ? Get.find<SubscriptionController>()
         : Get.put(SubscriptionController());
@@ -47,8 +50,8 @@ class SpecialtySelectionBottomSheet {
       return;
     }
 
-    // Fetch latest specialty options
-    controller.fetchSpecialtiesAddon();
+    // Fetch latest specialty options for the selected state
+    controller.fetchSpecialtiesAddon(stateName: stateName);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 

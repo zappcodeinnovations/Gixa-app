@@ -104,18 +104,53 @@ class SubscriptionController extends GetxController {
   final purchasedSpecialtyNames = <String>[].obs;
   final isSpecialtyLoading = false.obs;
 
-  Future<void> fetchSpecialtiesAddon({bool forceRefresh = false}) async {
+  String _specialtyStateName = '';
+  int _specialtyRequestId = 0;
+
+  /// Loads the specialties offered in [stateName], the predictor's state.
+  Future<void> fetchSpecialtiesAddon({
+    required String stateName,
+    bool forceRefresh = false,
+  }) async {
+    final requestId = ++_specialtyRequestId;
+    final stateKey = stateName.trim().toLowerCase();
+    if (stateKey != _specialtyStateName) {
+      // Specialties ticked for another state must not be paid for unseen
+      _specialtyStateName = stateKey;
+      selectedSpecialtyAddonIds.clear();
+      addonSpecialtyCourses.clear();
+    }
     try {
       isSpecialtyLoading.value = true;
-      final data = await SubscriptionApi.getSubscriptionSpecialties(forceRefresh: forceRefresh);
-      if (data != null) {
+      final stateId = await _findStateId(stateName);
+      final data = await SubscriptionApi.getSubscriptionSpecialties(
+        stateId: stateId,
+        forceRefresh: forceRefresh,
+      );
+      // Skip it if the sheet was opened for another state in the meantime
+      if (data != null && requestId == _specialtyRequestId) {
         addonSpecialtyCourses.assignAll(data.courses);
       }
     } catch (e) {
       print("Error fetching specialty addons: $e");
     } finally {
-      isSpecialtyLoading.value = false;
+      if (requestId == _specialtyRequestId) {
+        isSpecialtyLoading.value = false;
+      }
     }
+  }
+
+  /// The predictor only knows state names, so the ID comes from the states API.
+  /// loadStates() is not used here because it resets the selected courses.
+  Future<int?> _findStateId(String stateName) async {
+    if (stateName.trim().isEmpty) return null;
+    final loadedId = StateItem.idForName(availableStates, stateName);
+    if (loadedId != null) return loadedId;
+    final data = await SubscriptionApi.getStatesWithoutSubscription();
+    return StateItem.idForName(
+      [...data.selectedStates, ...data.availableStates],
+      stateName,
+    );
   }
 
   final isAvailableCoursesLoading = false.obs;

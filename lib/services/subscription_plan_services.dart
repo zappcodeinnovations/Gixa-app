@@ -209,12 +209,16 @@ class SubscriptionApi {
   }
 
   /// 🔹 GET SUBSCRIPTION SPECIALTIES
+  /// [stateId] keeps only the specialties offered in that state. Without it the
+  /// API returns the specialties of every state in the student's plan.
   static Future<SubscriptionSpecialtyData?> getSubscriptionSpecialties({
+    int? stateId,
     bool forceRefresh = false,
   }) async {
     try {
       final response = await ApiClient.get(
         ApiEndpoints.subscriptionSpecialties,
+        queryParameters: stateId != null ? {'state_ids': stateId.toString()} : null,
         requestPolicy: RequestPolicy(
           ttl: const Duration(minutes: 5),
           forceRefresh: forceRefresh,
