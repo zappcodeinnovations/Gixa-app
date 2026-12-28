@@ -608,14 +608,7 @@ class _PredictionViewState extends State<PredictionView>
   );
 
   Widget _reservationSection(bool isDark) => Obx(() {
-    final profileController = Get.find<ProfileController>();
-    final primaryState = profileController.profile.value?.state?.trim() ?? '';
-    final effectiveState = controller.effectiveState.trim();
-
-    if (primaryState.isEmpty ||
-        effectiveState.isEmpty ||
-        effectiveState.toLowerCase() != primaryState.toLowerCase() ||
-        (profileController.profile.value?.horizontals ?? []).isEmpty) {
+    if (controller.reservationOptions.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -1011,11 +1004,9 @@ class _PredictionViewState extends State<PredictionView>
 
   // ─── Reservation ──────────────────────────────────────────────────
   Widget _reservation(bool isDark) => Obx(() {
-        final profileController = Get.find<ProfileController>();
-        final userHorizontals =
-            profileController.profile.value?.horizontals ?? [];
+        final options = controller.reservationOptions;
 
-        if (userHorizontals.isEmpty) {
+        if (options.isEmpty) {
           return const SizedBox.shrink();
         }
 
@@ -1026,7 +1017,7 @@ class _PredictionViewState extends State<PredictionView>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Column(
-                children: userHorizontals
+                children: options
                     .map((e) => _checkTile(e, isDark))
                     .toList(),
               ),
