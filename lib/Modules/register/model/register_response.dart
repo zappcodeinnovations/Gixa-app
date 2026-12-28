@@ -26,6 +26,7 @@ class User {
   final String firstName;
   final String lastName;
   final String profilePictureUrl;
+  final List<String> reservations;
 
   User({
     required this.id,
@@ -35,6 +36,7 @@ class User {
     required this.firstName,
     required this.lastName,
     required this.profilePictureUrl,
+    this.reservations = const [],
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -49,6 +51,10 @@ class User {
           json['profile_picture_url']?.toString() ??
           json['profile_picture']?.toString() ??
           '',
+      reservations: (json['reservations'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList(),
     );
   }
 }

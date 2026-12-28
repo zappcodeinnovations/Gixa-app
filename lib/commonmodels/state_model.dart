@@ -6,8 +6,8 @@ class StateModel {
 
   factory StateModel.fromJson(Map<String, dynamic> json) {
     return StateModel(
-      id: json['id'],
-      name: json['state_name'],
+      id: json['id'] ?? 0,
+      name: (json['state_name'] ?? json['name'] ?? '').toString().trim(),
     );
   }
 }

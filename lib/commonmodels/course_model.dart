@@ -15,9 +15,9 @@ class CourseModel {
 
   factory CourseModel.fromJson(Map<String, dynamic> json) {
     return CourseModel(
-      id: json['id'],
-      name: json['course_name'],
-      category: json['category'],
+      id: json['id'] ?? 0,
+      name: (json['course_name'] ?? json['name'] ?? '').toString().trim(),
+      category: json['category']?.toString(),
       specialties: (json['specialties'] as List<dynamic>? ?? [])
           .map((e) => SpecialtyModel.fromJson(e))
           .toList(),

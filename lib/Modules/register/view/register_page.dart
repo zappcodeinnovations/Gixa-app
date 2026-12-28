@@ -224,9 +224,9 @@ class RegisterPage extends StatelessWidget {
                       context,
                       label: "Gender",
                       value: controller.selectedGender.value,
-                      items: _genderOptions,
+                      items: controller.genders,
                       labelBuilder: _genderLabel,
-                      onChanged: (v) => controller.selectedGender.value = v,
+                      onChanged: (v) => controller.onGenderSelected(v),
                       icon: Icons.wc_outlined,
                     ),
 
@@ -451,14 +451,6 @@ class RegisterPage extends StatelessWidget {
                       onChanged: (v) {
                         if (v != null) {
                           controller.updateCategoriesByState(v);
-                          controller.updateHorizontalReservationsByState(v);
-                          print('State wise course for pg: State: ${controller.selectedState.value?.name}, Course: ${controller.selectedCourse.value?.name}');
-                          
-                          print("====== COURSES AVAILABLE AFTER STATE SELECTION: ${v.name} ======");
-                          for (var c in controller.availableCourses) {
-                            print("- ${c.name} (ID: ${c.id})");
-                          }
-                          print("==============================================================");
                         }
                       },
                       icon: Icons.map_outlined,
@@ -536,7 +528,10 @@ class RegisterPage extends StatelessWidget {
 
                                       Expanded(
                                         child: Text(
-                                          "Do you belong to ${item.reservationName} category?",
+                                          item.question?.trim().isNotEmpty ==
+                                                  true
+                                              ? item.question!.trim()
+                                              : "Do you belong to ${item.reservationName} category?",
                                           style: GoogleFonts.inter(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w600,
@@ -949,6 +944,7 @@ class RegisterPage extends StatelessWidget {
           .where((e) => e.value)
           .map((e) => e.key)
           .join(","),
+      reservations: controller.formattedReservationsForRequest,
       deviceId: await DeviceUtils.getDeviceId(),
       fcmToken: await FcmUtils.getFcmToken(),
     );

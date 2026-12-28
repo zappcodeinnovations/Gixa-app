@@ -1,13 +1,125 @@
 import 'package:Gixa/commonmodels/category_model.dart';
 import 'package:Gixa/commonmodels/course_model.dart';
+import 'package:Gixa/commonmodels/horizontal_categories_model.dart';
 import 'package:Gixa/commonmodels/quata_model.dart';
 import 'package:Gixa/commonmodels/round_model.dart';
 import 'package:Gixa/commonmodels/specialty_model.dart';
 import 'package:Gixa/commonmodels/state_model.dart';
 import 'package:Gixa/network/api_client.dart';
 import 'package:Gixa/network/api_endpoints.dart';
+import 'package:Gixa/network/app_exception.dart';
 
 class RegisterMasterApi {
+  /// 🔹 INITIAL SIGNUP OPTIONS: GET /api/student/register/options/
+  Future<Map<String, dynamic>> fetchRegisterOptions({
+    bool showGlobalNetworkError = true,
+  }) async {
+    final response = await ApiClient.get(
+      ApiEndpoints.registerOptions,
+      showGlobalNetworkError: showGlobalNetworkError,
+    );
+
+    if (response['status'] == false) {
+      throw AppException(
+        message: (response['message'] ?? 'Failed to load registration options')
+            .toString(),
+      );
+    }
+
+    final data = response['data'] is Map<String, dynamic>
+        ? response['data'] as Map<String, dynamic>
+        : Map<String, dynamic>.from(
+            (response['data'] as Map?) ?? <String, dynamic>{},
+          );
+
+    final states = (data['states'] as List<dynamic>? ?? [])
+        .whereType<Map>()
+        .map((e) => StateModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+
+    final genders = (data['genders'] as List<dynamic>? ?? [])
+        .map((e) => e.toString().trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+    final courseLevels = (data['course_levels'] as List<dynamic>? ?? [])
+        .map((e) => e.toString().trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+    return {
+      'states': states,
+      'genders': genders,
+      'course_levels': courseLevels,
+    };
+  }
+
+  /// 🔹 STATE-SCOPED SIGNUP OPTIONS: GET /api/student/register/options/?state_id=<id>
+  Future<Map<String, dynamic>> fetchRegisterStateOptions(
+    int stateId, {
+    bool showGlobalNetworkError = true,
+  }) async {
+    final response = await ApiClient.get(
+      ApiEndpoints.registerOptions,
+      queryParameters: {'state_id': stateId},
+      showGlobalNetworkError: showGlobalNetworkError,
+    );
+
+    if (response['status'] == false) {
+      throw AppException(
+        message:
+            (response['message'] ?? 'Please select a valid state.').toString(),
+      );
+    }
+
+    final data = response['data'] is Map<String, dynamic>
+        ? response['data'] as Map<String, dynamic>
+        : Map<String, dynamic>.from(
+            (response['data'] as Map?) ?? <String, dynamic>{},
+          );
+
+    final stateJson = data['state'];
+    final StateModel? state = stateJson is Map
+        ? StateModel.fromJson(Map<String, dynamic>.from(stateJson))
+        : null;
+
+    final categories = (data['categories'] as List<dynamic>? ?? [])
+        .whereType<Map>()
+        .map((e) => CategoryModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+
+    final reservations = (data['reservations'] as List<dynamic>? ?? [])
+        .whereType<Map>()
+        .map(
+          (e) => HorizontalReservationModel.fromJson(
+            Map<String, dynamic>.from(e),
+          ),
+        )
+        .toList();
+
+    final coursesMap = data['courses'] is Map
+        ? Map<String, dynamic>.from(data['courses'] as Map)
+        : <String, dynamic>{};
+
+    final coursesUg = (coursesMap['UG'] as List<dynamic>? ?? [])
+        .whereType<Map>()
+        .map((e) => CourseModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+
+    final coursesPg = (coursesMap['PG'] as List<dynamic>? ?? [])
+        .whereType<Map>()
+        .map((e) => CourseModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+
+    return {
+      'state': state,
+      'categories': categories,
+      'reservations': reservations,
+      'courses_ug': coursesUg,
+      'courses_pg': coursesPg,
+    };
+  }
+
   Future<Map<String, dynamic>> fetchMasters({
     bool showGlobalNetworkError = true,
     bool forceRefresh = false,

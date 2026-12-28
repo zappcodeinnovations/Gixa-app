@@ -20,6 +20,7 @@ class ApiEndpoints {
 
   //ragisterss
   static const String registerStudent = '/api/student/register/';
+  static const String registerOptions = '/api/student/register/options/';
   //masters
   static const masters = '/api/masters/';
 

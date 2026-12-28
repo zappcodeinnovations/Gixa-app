@@ -29,14 +29,18 @@ class RegisterController extends GetxController {
   final RegisterApiService _service = RegisterApiService();
 
   final isMasterLoading = false.obs;
+  final isStateOptionsLoading = false.obs;
   final RegisterMasterApi _masterApi = RegisterMasterApi();
 
   final states = <StateModel>[].obs;
+  final genders = <String>['Male', 'Female', 'Other'].obs;
+  final courseLevels = <String>['UG', 'PG'].obs;
   final categories = <CategoryModel>[].obs;
   final masterCategories = <CategoryModel>[].obs;
   final stateCategoryMap = <String, List<String>>{}.obs;
 
   /// HORIZONTAL RESERVATIONS
+  final allStateReservations = <HorizontalReservationModel>[].obs;
   final horizontalReservations = <HorizontalReservationModel>[].obs;
 
   final selectedHorizontalCategories = <String, bool>{}.obs;
@@ -186,114 +190,124 @@ class RegisterController extends GetxController {
     try {
       isMasterLoading.value = true;
 
-      final data = await _masterApi.fetchMasters();
-      print("📦 FULL MASTER API RESPONSE:");
-      print(data);
-      print("\n📍 STATES FROM BACKEND:");
-      for (var s in data['states']) {
-        print("➡️ ${s.name} (ID: ${s.id})");
-      }
-
-      print("\n📊 STATEWISE CATEGORY RAW:");
-      print(data['statewise_categories']);
+      final data = await _masterApi.fetchRegisterOptions();
 
       final rawStates = List<StateModel>.from(data['states'] ?? []);
       states.assignAll(filterRegistrationStates(rawStates));
-      masterCategories.assignAll(data['categories'] ?? []);
 
-      ugCourses.assignAll(
-        Map<String, List<CourseModel>>.from(data['courses']?['UG'] ?? {}),
-      );
-
-      pgCourses.assignAll(
-        Map<String, List<CourseModel>>.from(data['courses']?['PG'] ?? {}),
-      );
-
-      ugCourseList.assignAll(data['courses_for_ug'] ?? <CourseModel>[]);
-      statewiseUgCoursesById.assignAll(
-        Map<int, List<CourseModel>>.from(
-          data['statewise_courses_for_ug_by_id'] ?? {},
-        ),
-      );
-      statewiseUgCoursesByName.assignAll(
-        Map<String, List<CourseModel>>.from(
-          data['statewise_courses_for_ug'] ?? {},
-        ),
-      );
-      pgCourseList.assignAll(data['courses_for_pg'] ?? <CourseModel>[]); // NEW
-      
-      final Map<String, List<CourseModel>> swPg = 
-          data['statewise_courses_for_pg'] ?? {};
-      statewisePgCourses.assignAll(swPg);
-
-      _refreshAvailableCourses();
-
-      print("\n🔥 STATE → CATEGORIES MAPPING:");
-
-      final statewise = data['statewise_categories']?['data'] ?? [];
-
-      stateCategoryMap.clear();
-
-      for (final item in statewise) {
-        final stateName = (item['state'] ?? '').toString().trim();
-
-        final categories = (item['available_categories'] as List? ?? [])
-            .map((e) => (e['category_name'] ?? '').toString().trim())
-            .where((name) => name.isNotEmpty)
-            .toList();
-
-        if (stateName.isNotEmpty && categories.isNotEmpty) {
-          stateCategoryMap[stateName] = categories;
-        }
+      final loadedGenders = List<String>.from(data['genders'] ?? []);
+      if (loadedGenders.isNotEmpty) {
+        genders.assignAll(loadedGenders);
       }
 
-      print("✅ State Category Map: $stateCategoryMap");
-
-      /// HORIZONTAL RESERVATIONS
-      final horizontalData =
-          data['statewise_horizontal_categories']?['data'] ?? [];
-
-      stateHorizontalCategoryMap.clear();
-
-      for (final item in horizontalData) {
-        final stateName = (item['state'] ?? '').toString().trim();
-
-        final reservations =
-            (item['available_horizontal_categories'] as List? ?? [])
-                .map((e) => HorizontalReservationModel.fromJson(e))
-                .toList();
-
-        if (stateName.isNotEmpty) {
-          stateHorizontalCategoryMap[stateName] = reservations;
-        }
+      final loadedLevels = List<String>.from(data['course_levels'] ?? []);
+      if (loadedLevels.isNotEmpty) {
+        courseLevels.assignAll(loadedLevels);
       }
-
-      print(
-        "✅ State Horizontal Reservation Map: "
-        "$stateHorizontalCategoryMap",
-      );
     } catch (e) {
-      print('❌ Register masters load error: $e');
-      AppSnackbar.show('Error', 'Failed to load dropdown data');
+      print('❌ Register options load error: $e');
+      AppSnackbar.show(
+        'Error',
+        e is AppException ? e.message : 'Failed to load dropdown data',
+      );
     } finally {
       isMasterLoading.value = false;
     }
   }
 
-  void updateHorizontalReservationsByState(StateModel state) {
-    List<HorizontalReservationModel>? items;
+  static bool isFemaleGender(String? gender) {
+    final normalized = (gender ?? '').trim().toLowerCase();
+    return normalized == 'female' || normalized == 'f';
+  }
 
-    for (final e in stateHorizontalCategoryMap.entries) {
-      if (e.key.toLowerCase() == state.name.toLowerCase()) {
-        items = e.value;
-        break;
+  void onGenderSelected(String? gender) {
+    selectedGender.value = gender;
+    applyGenderFilterToReservations();
+  }
+
+  void applyGenderFilterToReservations() {
+    final femaleSelected = isFemaleGender(selectedGender.value);
+    final visible = allStateReservations.where((item) {
+      final requiredGender = item.gender?.trim();
+      if (requiredGender == null || requiredGender.isEmpty) {
+        return true;
+      }
+      if (requiredGender.toLowerCase() == 'female' ||
+          requiredGender.toLowerCase() == 'f') {
+        return femaleSelected;
+      }
+      return requiredGender.toLowerCase() ==
+          (selectedGender.value ?? '').trim().toLowerCase();
+    }).toList();
+
+    horizontalReservations.assignAll(visible);
+
+    final visibleCodes = visible.map((e) => e.reservationCode).toSet();
+    selectedHorizontalCategories.removeWhere(
+      (code, _) => !visibleCodes.contains(code),
+    );
+  }
+
+  Future<void> updateCategoriesByState(StateModel state) async {
+    selectedState.value = state;
+    selectedCategory.value = null;
+    categories.clear();
+    allStateReservations.clear();
+    horizontalReservations.clear();
+    selectedHorizontalCategories.clear();
+    ugCourseList.clear();
+    pgCourseList.clear();
+    availableCourses.clear();
+    selectedCourseName.value = null;
+    selectedCourseCategory.value = null;
+    selectedCourse.value = null;
+    selectedSpecialty.value = null;
+
+    try {
+      isStateOptionsLoading.value = true;
+      final data = await _masterApi.fetchRegisterStateOptions(state.id);
+
+      if (selectedState.value?.id != state.id) return;
+
+      final loadedCategories = List<CategoryModel>.from(
+        data['categories'] ?? [],
+      );
+      categories.assignAll(loadedCategories);
+
+      final loadedReservations = List<HorizontalReservationModel>.from(
+        data['reservations'] ?? [],
+      );
+      allStateReservations.assignAll(loadedReservations);
+      applyGenderFilterToReservations();
+
+      ugCourseList.assignAll(List<CourseModel>.from(data['courses_ug'] ?? []));
+      pgCourseList.assignAll(List<CourseModel>.from(data['courses_pg'] ?? []));
+      _refreshAvailableCourses();
+    } catch (e) {
+      if (selectedState.value?.id != state.id) return;
+      AppSnackbar.show(
+        'Error',
+        e is AppException ? e.message : 'Please select a valid state.',
+        snackPosition: SnackPosition.TOP,
+      );
+    } finally {
+      if (selectedState.value?.id == state.id) {
+        isStateOptionsLoading.value = false;
       }
     }
+  }
 
-    horizontalReservations.assignAll(items ?? []);
+  List<String> get selectedHorizontalReservationCodes {
+    return selectedHorizontalCategories.entries
+        .where((e) => e.value)
+        .map((e) => e.key)
+        .toList();
+  }
 
-    /// RESET PREVIOUS SELECTIONS
-    selectedHorizontalCategories.clear();
+  String? get formattedReservationsForRequest {
+    final codes = selectedHorizontalReservationCodes;
+    if (codes.isEmpty) return null;
+    return codes.join(',');
   }
 
   void toggleHorizontalCategory(String code, bool value) {
@@ -315,52 +329,6 @@ class RegisterController extends GetxController {
     }
 
     selectedHorizontalCategories[code] = value;
-  }
-
-  void updateCategoriesByState(StateModel state) {
-    selectedState.value = state;
-    selectedCourseName.value = null;
-    selectedCourseCategory.value = null;
-    selectedCourse.value = null;
-    selectedSpecialty.value = null;
-    _refreshAvailableCourses();
-
-    MapEntry<String, List<String>>? entry;
-
-    for (final e in stateCategoryMap.entries) {
-      if (e.key.toLowerCase() == state.name.toLowerCase()) {
-        entry = e;
-        break;
-      }
-    }
-
-    final availableCategoryNames = entry?.value;
-
-    if (availableCategoryNames == null || availableCategoryNames.isEmpty) {
-      categories.clear();
-      selectedCategory.value = null;
-      selectedHorizontalCategories.clear();
-      return;
-    }
-
-    final masterMap = {
-      for (final cat in masterCategories) _normalizeCategoryName(cat.name): cat,
-    };
-
-    final filtered = availableCategoryNames
-        .map((name) => masterMap[_normalizeCategoryName(name)])
-        .whereType<CategoryModel>()
-        .toList();
-
-    categories.assignAll(filtered);
-    selectedCategory.value = categories.isNotEmpty ? categories.first : null;
-  }
-
-  List<String> get selectedHorizontalReservationCodes {
-    return selectedHorizontalCategories.entries
-        .where((e) => e.value)
-        .map((e) => e.key)
-        .toList();
   }
 
   bool get isHorizontalReservationValid {
@@ -502,7 +470,9 @@ class RegisterController extends GetxController {
     availableCourses.clear();
   }
 
-  bool get shouldShowSpecialty => selectedCourseLevel.value == CourseLevel.pg;
+  bool get shouldShowSpecialty =>
+      selectedCourseLevel.value == CourseLevel.pg &&
+      (selectedCourse.value?.specialties.isNotEmpty ?? false);
 
   bool get shouldShowCourseType =>
       false; // NEW: Course Type not needed for PG anymore

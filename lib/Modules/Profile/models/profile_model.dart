@@ -24,6 +24,7 @@ class ProfileModel {
   final String? quota;
   final String? instituteType;
   final List<String>? horizontals;
+  final List<String>? reservations;
   final String? caste;
   final String? nationality;
   final String? dateOfBirth;
@@ -62,6 +63,7 @@ class ProfileModel {
     this.quota,
     this.instituteType,
     this.horizontals,
+    this.reservations,
     this.caste,
     this.nationality,
     this.dateOfBirth,
@@ -130,6 +132,10 @@ class ProfileModel {
                 .where((e) => e.isNotEmpty)
                 .toList()
           : [],
+      reservations: (json['reservations'] as List<dynamic>?)
+          ?.map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList(),
       caste: json['caste']?.toString(),
       nationality: json['nationality']?.toString(),
       dateOfBirth: json['date_of_birth']?.toString(),

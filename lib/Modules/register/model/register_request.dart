@@ -26,6 +26,7 @@ class RegisterStudentRequest {
 
   final bool physicalDisability;
   final String? disabilityDetails;
+  final String? reservations;
 
   final String? deviceId;
   final String? fcmToken;
@@ -55,6 +56,7 @@ class RegisterStudentRequest {
     /// ⭐ NEW
     required this.physicalDisability,
     this.disabilityDetails,
+    this.reservations,
 
     this.deviceId,
     this.fcmToken,
@@ -94,6 +96,8 @@ class RegisterStudentRequest {
 
       if (disabilityDetails != null)
         "disability_details": disabilityDetails,
+      if (reservations != null && reservations!.trim().isNotEmpty)
+        "reservations": reservations!.trim(),
 
       "profile_picture": "",
 

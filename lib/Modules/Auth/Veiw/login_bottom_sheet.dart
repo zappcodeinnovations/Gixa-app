@@ -458,8 +458,10 @@ class OtpVerifyBottomSheet extends StatefulWidget {
   State<OtpVerifyBottomSheet> createState() => _OtpVerifyBottomSheetState();
 }
 
-class _OtpVerifyBottomSheetState extends State<OtpVerifyBottomSheet> {
+class _OtpVerifyBottomSheetState extends State<OtpVerifyBottomSheet>
+    with WidgetsBindingObserver {
   final _otpFieldController = TextEditingController();
+  final _otpFocusNode = FocusNode();
   bool isOtpComplete = false;
   late final OtpController _otpController;
   String? otpErrorText;
@@ -469,6 +471,7 @@ class _OtpVerifyBottomSheetState extends State<OtpVerifyBottomSheet> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _otpController = Get.find<OtpController>();
     printHashCode();
     _otpFieldController.clear();
@@ -486,10 +489,25 @@ class _OtpVerifyBottomSheetState extends State<OtpVerifyBottomSheet> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        !_otpController.isVerifyingOtp.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_otpController.isVerifyingOtp.value) {
+          _otpFocusNode.requestFocus();
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _otpResetWorker?.dispose();
     _otpSubscription?.cancel();
     _otpFieldController.dispose();
+    _otpFocusNode.dispose();
     SmsAutoFill().unregisterListener();
     super.dispose();
   }
@@ -511,23 +529,27 @@ class _OtpVerifyBottomSheetState extends State<OtpVerifyBottomSheet> {
   }
 
   Future<void> listenOtp() async {
+    await _otpSubscription?.cancel();
     await SmsAutoFill().listenForCode();
 
     _otpSubscription = SmsAutoFill().code.listen((code) {
       print("🔥 OTP RECEIVED: $code");
 
-      if (code != null && code.length == 6) {
-        if (mounted) {
-          _otpFieldController.text = code;
-          setState(() {
-            isOtpComplete = true;
-          });
-        }
+      final match = RegExp(r'\d{6}').firstMatch(code);
+      final extractedOtp = match?.group(0);
+      if (extractedOtp == null) return;
 
-        _otpController.otp.value = code;
-        if (!_otpController.isVerifyingOtp.value) {
-          _submitOtp();
-        }
+      if (mounted) {
+        _otpFieldController.text = extractedOtp;
+        setState(() {
+          isOtpComplete = true;
+          otpErrorText = null;
+        });
+      }
+
+      _otpController.otp.value = extractedOtp;
+      if (!_otpController.isVerifyingOtp.value) {
+        _submitOtp();
       }
     });
   }
@@ -590,86 +612,93 @@ class _OtpVerifyBottomSheetState extends State<OtpVerifyBottomSheet> {
             ),
           ),
           const SizedBox(height: 20),
-          TextField(
-            controller: _otpFieldController,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            maxLength: 6,
-            autofocus: true,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            style: TextStyle(
-              color: textColor,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 10,
-            ),
-            textAlign: TextAlign.center,
-            decoration: InputDecoration(
-              counterText: '',
-              errorText: otpErrorText,
-
-              hintText: '------',
-              hintStyle: TextStyle(
-                color: subTextColor.withOpacity(0.5),
+          AutofillGroup(
+            child: TextField(
+              controller: _otpFieldController,
+              focusNode: _otpFocusNode,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              maxLength: 6,
+              autofocus: true,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: TextStyle(
+                color: textColor,
                 fontSize: 22,
+                fontWeight: FontWeight.w800,
                 letterSpacing: 10,
               ),
+              textAlign: TextAlign.center,
+              decoration: InputDecoration(
+                counterText: '',
+                errorText: otpErrorText,
 
-              filled: true,
-              fillColor: inputColor,
+                hintText: '------',
+                hintStyle: TextStyle(
+                  color: subTextColor.withOpacity(0.5),
+                  fontSize: 22,
+                  letterSpacing: 10,
+                ),
 
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: 18,
-                horizontal: 16,
-              ),
+                filled: true,
+                fillColor: inputColor,
 
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: borderColor),
-              ),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 18,
+                  horizontal: 16,
+                ),
 
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: borderColor),
-              ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: borderColor),
+                ),
 
-              focusedBorder: const OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(14)),
-                borderSide: BorderSide(color: kHomeAccentColor, width: 1.4),
-              ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: borderColor),
+                ),
 
-              errorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: Colors.redAccent,
-                  width: 1.4,
+                focusedBorder: const OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(14)),
+                  borderSide: BorderSide(color: kHomeAccentColor, width: 1.4),
+                ),
+
+                errorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(
+                    color: Colors.redAccent,
+                    width: 1.4,
+                  ),
+                ),
+
+                focusedErrorBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(
+                    color: Colors.redAccent,
+                    width: 1.6,
+                  ),
                 ),
               ),
+              onChanged: (value) {
+                _otpController.otp.value = value;
 
-              focusedErrorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: Colors.redAccent,
-                  width: 1.6,
-                ),
-              ),
+                setState(() {
+                  isOtpComplete = value.trim().length == 6;
+                  otpErrorText = null;
+                });
+              },
+              onSubmitted: (_) => _submitOtp(),
             ),
-            onChanged: (value) {
-              _otpController.otp.value = value;
-
-              setState(() {
-                isOtpComplete = value.trim().length == 6;
-                otpErrorText = null;
-              });
-            },
-            onSubmitted: (_) => _submitOtp(),
           ),
           const SizedBox(height: 16),
           Obx(() {
             if (_otpController.canResendOtp.value) {
               return Center(
                 child: TextButton(
-                  onPressed: _otpController.resendOtp,
+                  onPressed: () async {
+                    await _otpController.resendOtp();
+                    await listenOtp();
+                  },
                   child: const Text(
                     'Resend OTP',
                     style: TextStyle(color: kHomeAccentColor),

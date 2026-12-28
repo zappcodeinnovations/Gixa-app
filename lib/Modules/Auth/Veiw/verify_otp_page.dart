@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -25,6 +27,7 @@ class _VerifyOtpPageState extends State<VerifyOtpPage> {
   final GlobalKey<_OtpInputFieldState> otpKey = GlobalKey();
 
   Worker? _otpLogger;
+  StreamSubscription<String>? _otpSubscription;
 
   String _formatCountdown(int totalSeconds) {
     final minutes = totalSeconds ~/ 60;
@@ -50,16 +53,18 @@ class _VerifyOtpPageState extends State<VerifyOtpPage> {
   }
 
   Future<void> listenOtp() async {
-    await SmsAutoFill().listenForCode;
+    await _otpSubscription?.cancel();
+    await SmsAutoFill().listenForCode();
 
-    SmsAutoFill().code.listen((code) {
-      if (code != null && code.length == 6) {
-        controller.otp.value = code;
+    _otpSubscription = SmsAutoFill().code.listen((code) {
+      final match = RegExp(r'\d{6}').firstMatch(code);
+      final extractedOtp = match?.group(0);
+      if (extractedOtp == null || !mounted) return;
 
-        // 🔥 Fill UI fields
-        _fillOtpFields(code);
+      controller.otp.value = extractedOtp;
+      _fillOtpFields(extractedOtp);
 
-        // 🔥 Auto verify
+      if (!controller.isVerifyingOtp.value) {
         controller.verifyOtp();
       }
     });
@@ -72,6 +77,8 @@ class _VerifyOtpPageState extends State<VerifyOtpPage> {
   @override
   void dispose() {
     _otpLogger?.dispose();
+    _otpSubscription?.cancel();
+    SmsAutoFill().unregisterListener();
     super.dispose();
   }
 
@@ -338,7 +345,10 @@ class _VerifyOtpPageState extends State<VerifyOtpPage> {
                 style: TextStyle(fontSize: 13, color: textGrey),
               ),
               GestureDetector(
-                onTap: () => controller.resendOtp(),
+                onTap: () async {
+                  await controller.resendOtp();
+                  await listenOtp();
+                },
                 child: Text(
                   'Resend',
                   style: TextStyle(
@@ -448,6 +458,8 @@ class _OtpInputFieldState extends State<OtpInputField> {
     (_) => TextEditingController(),
   );
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
+  final List<FocusNode> _keyListenerFocusNodes =
+      List.generate(6, (_) => FocusNode());
 
   @override
   void didUpdateWidget(covariant OtpInputField oldWidget) {
@@ -477,10 +489,31 @@ class _OtpInputFieldState extends State<OtpInputField> {
   void dispose() {
     for (var c in _controllers) c.dispose();
     for (var n in _focusNodes) n.dispose();
+    for (var n in _keyListenerFocusNodes) n.dispose();
     super.dispose();
   }
 
   void _onChanged(String value, int index) {
+    if (value.length > 1) {
+      final digits = value.replaceAll(RegExp(r'\D'), '');
+      if (digits.length >= 6) {
+        fillOtp(digits.substring(0, 6));
+        _focusNodes.last.unfocus();
+        return;
+      }
+      for (int i = 0; i < digits.length && (index + i) < _controllers.length; i++) {
+        _controllers[index + i].text = digits[i];
+      }
+      final nextIndex = index + digits.length;
+      if (nextIndex < _focusNodes.length) {
+        _focusNodes[nextIndex].requestFocus();
+      } else {
+        _focusNodes.last.unfocus();
+        widget.onCompleted(_controllers.map((e) => e.text).join());
+      }
+      return;
+    }
+
     if (value.isNotEmpty) {
       if (index < 5) {
         _focusNodes[index + 1].requestFocus();
@@ -498,14 +531,15 @@ class _OtpInputFieldState extends State<OtpInputField> {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(6, (index) {
-        return SizedBox(
-          width: 46,
-          height: 56,
-          child: RawKeyboardListener(
-            focusNode: FocusNode(),
+    return AutofillGroup(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: List.generate(6, (index) {
+          return SizedBox(
+            width: 46,
+            height: 56,
+            child: RawKeyboardListener(
+              focusNode: _keyListenerFocusNodes[index],
             onKey: (event) {
               if (event.runtimeType == RawKeyDownEvent &&
                   event.logicalKey == LogicalKeyboardKey.backspace) {
@@ -520,7 +554,10 @@ class _OtpInputFieldState extends State<OtpInputField> {
               focusNode: _focusNodes[index],
               textAlign: TextAlign.center,
               keyboardType: TextInputType.number,
-              maxLength: 1,
+              autofillHints: index == 0
+                  ? const [AutofillHints.oneTimeCode]
+                  : null,
+              maxLength: index == 0 ? 6 : 1,
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
@@ -553,6 +590,7 @@ class _OtpInputFieldState extends State<OtpInputField> {
           ),
         );
       }),
+      ),
     );
   }
 }
