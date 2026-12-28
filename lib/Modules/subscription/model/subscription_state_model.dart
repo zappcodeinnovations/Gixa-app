@@ -97,6 +97,18 @@ class StateItem {
       fullForm: (json['full_form'] ?? json['full_name'])?.toString(),
     );
   }
+
+  /// The ID of the state called [name], ignoring case and outer spaces.
+  static int? idForName(Iterable<StateItem> states, String name) {
+    final key = name.trim().toLowerCase();
+    if (key.isEmpty) return null;
+    for (final state in states) {
+      if (state.id != -1 && state.name.trim().toLowerCase() == key) {
+        return state.id;
+      }
+    }
+    return null;
+  }
 }
 
 class AvailableCourse {

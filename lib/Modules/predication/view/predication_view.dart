@@ -1003,7 +1003,10 @@ class _PredictionViewState extends State<PredictionView>
       );
       return;
     }
-    SpecialtySelectionBottomSheet.show(context);
+    SpecialtySelectionBottomSheet.show(
+      context,
+      stateName: controller.effectiveState,
+    );
   }
 
   // ─── Reservation ──────────────────────────────────────────────────
