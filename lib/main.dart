@@ -1,3 +1,4 @@
+import 'package:Gixa/Modules/Chatbot/controller/chatbot_controller.dart';
 import 'package:Gixa/services/notification_service.dart';
 import 'package:Gixa/services/notification_launch_service.dart';
 import 'package:Gixa/services/logout_services.dart';
@@ -56,6 +57,24 @@ void main() async {
     // 🔥 Instant Logout
     if (type == 'force_logout' || type == 'logout') {
       SessionService.forceLogout(body.isNotEmpty ? body : 'Your account was logged in from another device.');
+      return;
+    }
+
+    // Suppress chat/support foreground notifications when user is active in Ask Gixa chat
+    final lowerRoute = route.toLowerCase();
+    final lowerTitle = title.toLowerCase();
+    final isChatNotification = type.contains('chat') ||
+        type.contains('message') ||
+        type.contains('support') ||
+        type.contains('counsellor') ||
+        type.contains('ask_gixa') ||
+        lowerRoute.contains('chat') ||
+        message.data.containsKey('session_id') ||
+        message.data.containsKey('chat_id') ||
+        lowerTitle.contains('counsellor') ||
+        lowerTitle.contains('new message');
+
+    if (ChatController.isAnyChatScreenActive && isChatNotification) {
       return;
     }
 

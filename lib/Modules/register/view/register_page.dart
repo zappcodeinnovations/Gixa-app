@@ -38,14 +38,26 @@ class RegisterPage extends StatelessWidget {
   }
 
   void _focusToField(FocusNode focusNode) {
-    FocusScope.of(Get.context!).requestFocus(focusNode);
+    final targetContext = focusNode.context;
+    if (targetContext != null) {
+      FocusScope.of(targetContext).requestFocus(focusNode);
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOut,
+        alignment: 0.2,
+      );
+      return;
+    }
 
-    Scrollable.ensureVisible(
-      focusNode.context!,
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.easeInOut,
-      alignment: 0.2,
-    );
+    focusNode.requestFocus();
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOut,
+      );
+    }
   }
 
   @override

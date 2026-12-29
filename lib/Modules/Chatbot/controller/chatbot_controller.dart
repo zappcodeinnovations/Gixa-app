@@ -11,6 +11,20 @@ import 'package:Gixa/common/widgets/app_snackbar.dart';
 import 'package:get_storage/get_storage.dart';
 
 class ChatController extends GetxController {
+  static int _activeChatScreens = 0;
+
+  static bool get isAnyChatScreenActive => _activeChatScreens > 0;
+
+  static void markChatScreenOpened() {
+    _activeChatScreens++;
+  }
+
+  static void markChatScreenClosed() {
+    if (_activeChatScreens > 0) {
+      _activeChatScreens--;
+    }
+  }
+
   final bool autoStart;
   final String? storagePrefix;
 

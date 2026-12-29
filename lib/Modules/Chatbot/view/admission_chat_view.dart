@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:Gixa/Modules/Chatbot/controller/chatbot_controller.dart';
 import 'package:Gixa/Modules/Chatbot/model/chatbot_model.dart';
 import 'package:Gixa/common/app_colors.dart';
+import 'package:Gixa/common/widgets/app_snackbar.dart';
 import 'package:Gixa/services/chat_services.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -57,6 +58,7 @@ class _AdmissionChatViewState extends State<AdmissionChatView> {
   @override
   void initState() {
     super.initState();
+    ChatController.markChatScreenOpened();
     controller = Get.isRegistered<ChatController>(tag: _controllerTag)
         ? Get.find<ChatController>(tag: _controllerTag)
         : Get.put(
@@ -220,6 +222,7 @@ class _AdmissionChatViewState extends State<AdmissionChatView> {
 
   @override
   void dispose() {
+    ChatController.markChatScreenClosed();
     textController.dispose();
     scrollController.dispose();
     super.dispose();
@@ -356,14 +359,19 @@ class _AdmissionChatViewState extends State<AdmissionChatView> {
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.add_circle_outline_rounded, color: kHomeAccentColor),
-                      tooltip: 'New Chat',
+                      icon: Icon(Icons.refresh_rounded, color: kHomeAccentColor),
+                      tooltip: 'Reload / New Chat',
                       onPressed: () {
                         Get.back();
                         controller.startNewSession();
                         _startAdmissionChat().then((_) {
                           controller.loadPreviousSessions('admission');
                         });
+                        AppSnackbar.show(
+                          'Chat Reloaded',
+                          'Started a fresh chat session',
+                          snackPosition: SnackPosition.TOP,
+                        );
                       },
                     ),
                   ],
