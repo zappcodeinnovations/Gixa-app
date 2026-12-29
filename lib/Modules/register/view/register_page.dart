@@ -40,8 +40,11 @@ class RegisterPage extends StatelessWidget {
   void _focusToField(FocusNode focusNode) {
     FocusScope.of(Get.context!).requestFocus(focusNode);
 
+    final fieldContext = focusNode.context;
+    if (fieldContext == null) return;
+
     Scrollable.ensureVisible(
-      focusNode.context!,
+      fieldContext,
       duration: const Duration(milliseconds: 500),
       curve: Curves.easeInOut,
       alignment: 0.2,
@@ -1029,6 +1032,7 @@ class RegisterPage extends StatelessWidget {
 
     return TextFormField(
       controller: controller,
+      focusNode: focusNode,
       keyboardType: keyboard,
       inputFormatters: inputFormatters,
       validator: validator,
